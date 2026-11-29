@@ -11,10 +11,10 @@ A trading bot for the make.fun bounty "BTC scalp race on 1-minute bars: race a t
 The dev window is a near-random walk (1-minute log returns: mean +0.07 bps, std 5.66 bps; ~30% of bars flat), and a full-size round trip costs about 26 bps in fees, slippage and price impact — so in ~1,300 backtested configurations every high-frequency scalper (EMA-cross, RSI-Bollinger, ADX, Donchian, breakout) lost money. The bot therefore keeps its money in the market and churns as little as possible:
 
 - **Bar 0:** buy $990 of CBBTC, keep $10 cash. The buffer matters: a $100 sell returns about $99.92 after fees, so without it the cash would fall below the $100 minimum buy and the bot could never buy back.
-- **Rotation:** every 12 bars sell a $102 slice, 6 bars later buy $100 back. New sell cycles stop after 26 filled trades or bar 232, so all 27 trades land inside the 240-bar race window; afterwards the bot holds to the end and the harness flattens the position.
+- **Rotation:** 12 bars after each rebuy, sell a $102 slice; 6 bars later buy $100 back — so sells land 18 bars apart. New sell cycles stop after 26 filled trades or bar 232, so all 27 trades land inside the 240-bar race window; afterwards the bot holds to the end and the harness flattens the position.
 - **Robustness:** every order uses `max_slippage_bps = 100`; a rejected order is re-sent on the next bar with a fresh client id, and the schedule only advances on filled orders read from each batch's fills.
 
-Backtested on the frozen dev window: **net PnL +$4.39, 27 trades, 2.32% maximum drawdown**. Every 240-bar slice of the dev window also yields 27 trades, clearing the race's 20-trade bar with room to spare.
+Backtested on the frozen dev window: **net PnL +$4.23, 27 trades, 2.27% maximum drawdown** (grade-local). Every 240-bar slice of the dev window also yields 27 trades, clearing the race's 20-trade bar with room to spare.
 
 ## Files
 
