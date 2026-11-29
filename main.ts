@@ -22,13 +22,14 @@
 //     a $100 sell returns about $99.92 after fees, so without it the cash
 //     would fall below the $100 minimum buy and the bot could never buy back.
 //   * Then rotate a $102 slice (sized a touch above the $100 minimum so the
-//     fill at the next open still clears it): every 12 bars sell $102 worth,
-//     6 bars later buy $100 back. New sell cycles stop once 26 filled trades
-//     are banked or the bar number reaches 232, so all ~27 trades land inside
-//     the 240-bar race window; after that the bot just holds to the end and
-//     the harness flattens the position. Backtested on the dev window this
-//     earns +$4.39 net with 27 trades and a 2.32% maximum drawdown, and every
-//     240-bar slice of the dev window also yields 27 trades.
+//     fill at the next open still clears it): every 12 bars after a rebuy
+//     sell $102 worth, 6 bars later buy $100 back — so sells land 18 bars
+//     apart. New sell cycles stop once 26 filled trades are banked or the
+//     bar number reaches 232, so all ~27 trades land inside the 240-bar
+//     race window; after that the bot just holds to the end and the harness
+//     flattens the position. Backtested on the dev window this earns +$4.23
+//     net with 27 trades and a 2.27% maximum drawdown (grade-local), and
+//     every 240-bar slice of the dev window also yields 27 trades.
 //   * Every order is sent with max_slippage_bps = 100, and a rejected order
 //     is re-sent on the next bar with a fresh client id; the schedule only
 //     advances on filled orders, which the bot reads from each batch's fills.
@@ -160,12 +161,17 @@ await runBars({
     }
 
     // A rejected order is re-sent on the next bar, unchanged in kind.
-    // If the re-send cannot be built, drop it and schedule the next sell
-    // from here rather than stalling on an order that will never go out.
+    // If the re-send cannot be built or funded, drop it and schedule the
+    // next sell from here rather than stalling on an order that will never
+    // go out.
     if (pending !== null) {
       if (pending.kind === 'buy') {
         const notional = bought ? SLICE_BUY : CORE_NOTIONAL;
-        if (state.cash < notional) return [];
+        if (state.cash < notional) {
+          pending = null;
+          nextSellSeq = seq + EVERY_BARS;
+          return [];
+        }
         return [sendBuy(notional, seq)];
       }
       const order = sendSell(state, seq);
